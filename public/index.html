@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PrintMate</title>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.min.js"></script>
+  <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box
+    }
+
+    body {
+      font-family: 'Segoe UI', sans-serif;
+      background: linear-gradient(135deg, #4f46e5, #7c3aed);
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 20px
+    }
+
+    .box {
+      width: 100%;
+      max-width: 400px;
+      padding: 28px;
+      border-radius: 20px;
+      background: rgba(255, 255, 255, 0.12);
+      backdrop-filter: blur(15px);
+      color: #fff;
+      box-shadow: 0 10px 40px rgba(0, 0, 0, 0.3)
+    }
+
+    h2 {
+      text-align: center;
+      margin-bottom: 20px;
+      font-size: 22px
+    }
+
+    .upload-area {
+      border: 2px dashed rgba(255, 255, 255, 0.6);
+      border-radius: 12px;
+      padding: 22px;
+      text-align: center;
+      cursor: pointer;
+      transition: .3s;
+      margin-bottom: 12px
+    }
+
+    .upload-area:hover,
+    .upload-area.done {
+      background: rgba(255, 255, 255, 0.15);
+      border-color: #22c55e
+    }
+
+    .fname {
+      font-size: 12px;
+      margin-top: 6px;
+      opacity: .8;
+      word-break: break-all
+    }
+
+    label {
+      font-size: 13px;
+      opacity: .8;
+      margin-top: 10px;
+      display: block
+    }
+
+    select,
+    input[type=number] {
+      width: 100%;
+      padding: 10px;
+      margin-top: 4px;
+      border: none;
+      border-radius: 10px;
+      font-size: 15px
+    }
+
+    .total {
+      font-size: 28px;
+      font-weight: 700;
+      text-align: center;
+      margin: 16px 0
+    }
+
+    button {
+      width: 100%;
+      padding: 14px;
+      border: none;
+      border-radius: 12px;
+      background: linear-gradient(135deg, #22c55e, #16a34a);
+      color: #fff;
+      font-size: 16px;
+      font-weight: 700;
+      cursor: pointer
+    }
+
+    button:disabled {
+      background: #555
+    }
+
+    .status {
+      margin-top: 12px;
+      padding: 10px;
+      border-radius: 10px;
+      text-align: center;
+      font-size: 14px;
+      display: none
+    }
+
+    .status.show {
+      display: block
+    }
+
+    .info {
+      background: rgba(255, 255, 255, 0.15)
+    }
+
+    .ok {
+      background: rgba(34, 197, 94, 0.35)
+    }
+
+    .err {
+      background: rgba(239, 68, 68, 0.35)
+    }
+  </style>
+</head>
+
+<body>
+  <div class="box">
+    <h2>🖨️ PrintMate Kiosk</h2>
+
+    <div class="upload-area" id="dropArea" onclick="document.getElementById('fi').click()">
+      📁 Tap to Upload PDF / Image
+      <input type="file" id="fi" hidden accept=".pdf,.jpg,.jpeg,.png">
+      <div class="fname" id="fname"></div>
+    </div>
+
+    <label>Print Type</label>
+    <select id="mode">
+      <option value="2">⚫ B/W — ₹2/page</option>
+      <option value="10">🎨 Color — ₹10/page</option>
+    </select>
+
+    <label>Copies</label>
+    <input type="number" id="copies" value="1" min="1" max="20">
+
+    <div class="total">Total: ₹<span id="total">0</span></div>
+
+    <button id="btn" onclick="pay()" disabled>💳 Pay & Print</button>
+
+    <div class="status info" id="status"></div>
+  </div>
+
+  <script>
+    pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.worker.min.js';
+
+    let KEY_ID = "";
+
+    // Fetch config from server
+    fetch('/config')
+      .then(res => res.json())
+      .then(data => { KEY_ID = data.razorpayKeyId; })
+      .catch(err => console.error('Failed to load config:', err));
+
+    let pages = 0, file = null;
+
+    function setStatus(msg, type = 'info') {
+      const s = document.getElementById('status');
+      s.innerHTML = msg;
+      s.className = 'status show ' + type;
+    }
+
+    function calc() {
+      const r = parseInt(document.getElementById('mode').value);
+      const c = parseInt(document.getElementById('copies').value) || 1;
+      document.getElementById('total').innerText = pages * c * r;
+    }
+
+    document.getElementById('fi').addEventListener('change', async e => {
+      file = e.target.files[0];
+      if (!file) return;
+
+      document.getElementById('fname').innerText = file.name;
+      document.getElementById('dropArea').classList.add('done');
+
+      if (file.type === 'application/pdf') {
+        const buf = await file.arrayBuffer();
+        const pdf = await pdfjsLib.getDocument({ data: buf }).promise;
+        pages = pdf.numPages;
+      } else {
+        pages = 1;
+      }
+
+      calc();
+      document.getElementById('btn').disabled = false;
+      setStatus(`📄 ${pages} page(s) detected`, 'info');
+    });
+
+    document.getElementById('mode').addEventListener('change', calc);
+    document.getElementById('copies').addEventListener('input', calc);
+
+    async function pay() {
+      const total = parseInt(document.getElementById('total').innerText);
+      const copies = document.getElementById('copies').value;
+
+      if (!file) { setStatus('Upload file first', 'err'); return; }
+
+      document.getElementById('btn').disabled = true;
+
+      try {
+        setStatus('Uploading...');
+
+        const fd = new FormData();
+        fd.append('file', file);
+        fd.append('copies', copies);
+
+        await fetch('/upload', { method: 'POST', body: fd });
+
+        setStatus('Opening payment...');
+
+        const rzp = new Razorpay({
+          key: KEY_ID,
+          amount: total * 100,
+          currency: 'INR',
+          name: 'PrintMate',
+          description: 'Demo Payment',
+
+          handler: async function () {
+            setStatus('Processing...');
+            const res = await fetch('/demo-print', { method: 'POST' });
+            const data = await res.json();
+
+            if (data.success) {
+              setStatus('✅ Demo Success! Printing...', 'ok');
+              resetUI();
+            } else {
+              setStatus('❌ Print failed', 'err');
+            }
+          }
+        });
+
+        rzp.open();
+
+      } catch (e) {
+        setStatus(e.message, 'err');
+      }
+
+      document.getElementById('btn').disabled = false;
+    }
+
+    function resetUI() {
+      file = null;
+      pages = 0;
+      document.getElementById('fi').value = '';
+      document.getElementById('fname').innerText = '';
+      document.getElementById('total').innerText = '0';
+      document.getElementById('dropArea').classList.remove('done');
+    }
+  </script>
+</body>
+
+</html>
