@@ -1,248 +1,1139 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>PrintMate</title>
-
+  <title>PrintMate — Smart Print Kiosk</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🖨️</text></svg>">
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.min.js"></script>
   <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
 
   <style>
-    * {
-      margin: 0;
-      padding: 0;
-      box-sizing: border-box
+    /* ===== CSS VARIABLES ===== */
+    :root {
+      --font-main: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      --radius: 16px;
+      --radius-sm: 10px;
+      --radius-lg: 24px;
+      --transition: 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+      --shadow: 0 10px 40px rgba(0, 0, 0, 0.25);
+      --shadow-lg: 0 20px 60px rgba(0, 0, 0, 0.35);
     }
 
+    /* ===== DARK THEME ===== */
+    [data-theme="dark"] {
+      --bg-primary: #0f0a1e;
+      --bg-gradient-start: #4f46e5;
+      --bg-gradient-end: #7c3aed;
+      --card-bg: rgba(255, 255, 255, 0.08);
+      --card-border: rgba(255, 255, 255, 0.12);
+      --card-hover-bg: rgba(255, 255, 255, 0.14);
+      --text-primary: #ffffff;
+      --text-secondary: rgba(255, 255, 255, 0.7);
+      --text-muted: rgba(255, 255, 255, 0.45);
+      --input-bg: rgba(255, 255, 255, 0.1);
+      --input-border: rgba(255, 255, 255, 0.15);
+      --accent: #22c55e;
+      --accent-hover: #16a34a;
+      --accent-glow: rgba(34, 197, 94, 0.3);
+      --danger: #ef4444;
+      --danger-bg: rgba(239, 68, 68, 0.15);
+      --warning: #f59e0b;
+      --warning-bg: rgba(245, 158, 11, 0.15);
+      --info-bg: rgba(99, 102, 241, 0.15);
+      --upload-dash: rgba(255, 255, 255, 0.3);
+      --upload-active: rgba(255, 255, 255, 0.6);
+      --scrollbar-thumb: rgba(255, 255, 255, 0.2);
+      --overlay: rgba(0, 0, 0, 0.6);
+    }
+
+    /* ===== LIGHT THEME ===== */
+    [data-theme="light"] {
+      --bg-primary: #f0f2f5;
+      --bg-gradient-start: #6366f1;
+      --bg-gradient-end: #8b5cf6;
+      --card-bg: rgba(255, 255, 255, 0.92);
+      --card-border: rgba(0, 0, 0, 0.08);
+      --card-hover-bg: rgba(255, 255, 255, 1);
+      --text-primary: #1a1a2e;
+      --text-secondary: rgba(26, 26, 46, 0.7);
+      --text-muted: rgba(26, 26, 46, 0.4);
+      --input-bg: rgba(0, 0, 0, 0.04);
+      --input-border: rgba(0, 0, 0, 0.12);
+      --accent: #16a34a;
+      --accent-hover: #15803d;
+      --accent-glow: rgba(22, 163, 74, 0.2);
+      --danger: #dc2626;
+      --danger-bg: rgba(220, 38, 38, 0.1);
+      --warning: #d97706;
+      --warning-bg: rgba(217, 119, 6, 0.1);
+      --info-bg: rgba(99, 102, 241, 0.1);
+      --upload-dash: rgba(0, 0, 0, 0.2);
+      --upload-active: rgba(0, 0, 0, 0.4);
+      --scrollbar-thumb: rgba(0, 0, 0, 0.2);
+      --overlay: rgba(0, 0, 0, 0.4);
+    }
+
+    /* ===== RESET & BASE ===== */
+    *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
     body {
-      font-family: 'Segoe UI', sans-serif;
-      background: linear-gradient(135deg, #4f46e5, #7c3aed);
+      font-family: var(--font-main);
+      background: linear-gradient(135deg, var(--bg-gradient-start), var(--bg-gradient-end));
       min-height: 100vh;
       display: flex;
       justify-content: center;
       align-items: center;
-      padding: 20px
+      padding: 20px;
+      color: var(--text-primary);
+      transition: background var(--transition);
     }
 
-    .box {
+    /* ===== THEME TOGGLE ===== */
+    .theme-toggle {
+      position: fixed;
+      top: 16px;
+      right: 16px;
+      z-index: 100;
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      background: var(--card-bg);
+      backdrop-filter: blur(12px);
+      color: var(--text-primary);
+      font-size: 20px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: var(--transition);
+      border: 1px solid var(--card-border);
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.15);
+    }
+    .theme-toggle:hover {
+      transform: scale(1.1) rotate(15deg);
+      background: var(--card-hover-bg);
+    }
+
+    /* ===== SESSION TIMER ===== */
+    .session-bar {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      height: 4px;
+      background: rgba(255, 255, 255, 0.1);
+      z-index: 100;
+    }
+    .session-bar-fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--accent), #22c55e);
+      transition: width 1s linear;
+      border-radius: 0 2px 2px 0;
+    }
+
+    /* ===== MAIN CARD ===== */
+    .card {
       width: 100%;
-      max-width: 400px;
-      padding: 28px;
-      border-radius: 20px;
-      background: rgba(255, 255, 255, 0.12);
-      backdrop-filter: blur(15px);
-      color: #fff;
-      box-shadow: 0 10px 40px rgba(0, 0, 0, 0.3)
+      max-width: 440px;
+      padding: 32px;
+      border-radius: var(--radius-lg);
+      background: var(--card-bg);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border: 1px solid var(--card-border);
+      color: var(--text-primary);
+      box-shadow: var(--shadow-lg);
+      transition: var(--transition);
+      position: relative;
+      overflow: hidden;
+    }
+    .card::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 3px;
+      background: linear-gradient(90deg, var(--bg-gradient-start), var(--bg-gradient-end), var(--accent));
+      opacity: 0.8;
     }
 
-    h2 {
+    /* ===== HEADER ===== */
+    .header {
       text-align: center;
-      margin-bottom: 20px;
-      font-size: 22px
+      margin-bottom: 24px;
+    }
+    .header h1 {
+      font-size: 26px;
+      font-weight: 800;
+      letter-spacing: -0.5px;
+      margin-bottom: 4px;
+    }
+    .header p {
+      font-size: 13px;
+      color: var(--text-secondary);
+    }
+    .printer-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      margin-top: 10px;
+      padding: 5px 12px;
+      border-radius: 20px;
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+    .printer-badge.ready {
+      background: rgba(34, 197, 94, 0.15);
+      color: #22c55e;
+    }
+    .printer-badge.offline {
+      background: var(--danger-bg);
+      color: var(--danger);
+    }
+    .printer-badge .dot {
+      width: 7px; height: 7px;
+      border-radius: 50%;
+      background: currentColor;
+      animation: pulse 2s infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.4; }
     }
 
-    .upload-area {
-      border: 2px dashed rgba(255, 255, 255, 0.6);
-      border-radius: 12px;
-      padding: 22px;
+    /* ===== UPLOAD ZONE ===== */
+    .upload-zone {
+      border: 2px dashed var(--upload-dash);
+      border-radius: var(--radius);
+      padding: 32px 20px;
       text-align: center;
       cursor: pointer;
-      transition: .3s;
-      margin-bottom: 12px
+      transition: var(--transition);
+      margin-bottom: 20px;
+      position: relative;
+      overflow: hidden;
+    }
+    .upload-zone:hover {
+      border-color: var(--upload-active);
+      background: var(--card-hover-bg);
+    }
+    .upload-zone.drag-over {
+      border-color: var(--accent);
+      background: var(--accent-glow);
+      transform: scale(1.02);
+    }
+    .upload-zone.has-file {
+      border-color: var(--accent);
+      border-style: solid;
+      background: rgba(34, 197, 94, 0.05);
+      padding: 16px;
+    }
+    .upload-zone input[type="file"] { display: none; }
+
+    .upload-icon {
+      font-size: 40px;
+      margin-bottom: 8px;
+      display: block;
+      transition: var(--transition);
+    }
+    .upload-zone:hover .upload-icon { transform: scale(1.1); }
+    .upload-zone.drag-over .upload-icon { transform: scale(1.2); }
+
+    .upload-text {
+      font-size: 14px;
+      color: var(--text-secondary);
+      margin-bottom: 4px;
+    }
+    .upload-hint {
+      font-size: 11px;
+      color: var(--text-muted);
     }
 
-    .upload-area:hover,
-    .upload-area.done {
-      background: rgba(255, 255, 255, 0.15);
-      border-color: #22c55e
+    /* ===== FILE PREVIEW ===== */
+    .file-preview {
+      display: none;
+      gap: 12px;
+      align-items: center;
+      text-align: left;
     }
+    .file-preview.show { display: flex; }
 
-    .fname {
-      font-size: 12px;
-      margin-top: 6px;
-      opacity: .8;
-      word-break: break-all
+    .preview-thumb {
+      width: 64px;
+      height: 64px;
+      border-radius: var(--radius-sm);
+      overflow: hidden;
+      flex-shrink: 0;
+      background: var(--input-bg);
+      display: flex;
+      align-items: center;
+      justify-content: center;
     }
-
-    label {
-      font-size: 13px;
-      opacity: .8;
-      margin-top: 10px;
-      display: block
-    }
-
-    select,
-    input[type=number] {
+    .preview-thumb img {
       width: 100%;
-      padding: 10px;
-      margin-top: 4px;
-      border: none;
-      border-radius: 10px;
-      font-size: 15px
+      height: 100%;
+      object-fit: cover;
     }
-
-    .total {
+    .preview-thumb .pdf-thumb {
       font-size: 28px;
-      font-weight: 700;
-      text-align: center;
-      margin: 16px 0
+      display: block;
     }
 
-    button {
-      width: 100%;
-      padding: 14px;
+    .preview-info {
+      flex: 1;
+      min-width: 0;
+    }
+    .preview-name {
+      font-size: 13px;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      margin-bottom: 2px;
+    }
+    .preview-meta {
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+    .preview-meta span {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      margin-right: 10px;
+    }
+
+    .preview-remove {
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
       border: none;
-      border-radius: 12px;
-      background: linear-gradient(135deg, #22c55e, #16a34a);
-      color: #fff;
+      background: var(--danger-bg);
+      color: var(--danger);
+      font-size: 16px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      transition: var(--transition);
+    }
+    .preview-remove:hover {
+      background: var(--danger);
+      color: white;
+      transform: scale(1.1);
+    }
+
+    /* ===== PREVIEW DROPDOWN (multi-page PDF) ===== */
+    .pdf-preview-strip {
+      display: none;
+      gap: 8px;
+      overflow-x: auto;
+      padding: 8px 0 4px;
+      margin-bottom: 16px;
+      scrollbar-width: thin;
+      scrollbar-color: var(--scrollbar-thumb) transparent;
+    }
+    .pdf-preview-strip.show { display: flex; }
+    .pdf-preview-strip::-webkit-scrollbar { height: 4px; }
+    .pdf-preview-strip::-webkit-scrollbar-thumb { background: var(--scrollbar-thumb); border-radius: 2px; }
+
+    .pdf-page-thumb {
+      width: 48px;
+      min-width: 48px;
+      height: 64px;
+      border-radius: 6px;
+      overflow: hidden;
+      border: 2px solid transparent;
+      transition: var(--transition);
+      cursor: pointer;
+      position: relative;
+    }
+    .pdf-page-thumb:hover {
+      border-color: var(--accent);
+      transform: translateY(-2px);
+    }
+    .pdf-page-thumb canvas {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+    .pdf-page-thumb .page-num {
+      position: absolute;
+      bottom: 2px;
+      right: 3px;
+      font-size: 8px;
+      font-weight: 700;
+      background: rgba(0, 0, 0, 0.6);
+      color: white;
+      padding: 1px 4px;
+      border-radius: 3px;
+    }
+
+    /* ===== FORM FIELDS ===== */
+    .field {
+      margin-bottom: 16px;
+    }
+    .field label {
+      display: block;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      margin-bottom: 6px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+    .field select, .field input[type="number"] {
+      width: 100%;
+      padding: 12px 14px;
+      border: 1px solid var(--input-border);
+      border-radius: var(--radius-sm);
+      font-size: 14px;
+      font-family: var(--font-main);
+      background: var(--input-bg);
+      color: var(--text-primary);
+      transition: var(--transition);
+      outline: none;
+      appearance: none;
+      -webkit-appearance: none;
+    }
+    .field select { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='rgba(255,255,255,0.5)' stroke-width='2'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 12px center; padding-right: 36px; }
+    [data-theme="light"] .field select { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='rgba(0,0,0,0.4)' stroke-width='2'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E"); }
+    .field select:focus, .field input[type="number"]:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px var(--accent-glow);
+    }
+    .field select option { background: #1a1a2e; color: white; }
+    [data-theme="light"] .field select option { background: white; color: #1a1a2e; }
+
+    /* ===== PRINT PREVIEW PANEL ===== */
+    .preview-panel {
+      display: none;
+      background: var(--input-bg);
+      border-radius: var(--radius);
+      padding: 16px;
+      margin-bottom: 20px;
+      border: 1px solid var(--card-border);
+    }
+    .preview-panel.show { display: block; animation: slideDown 0.3s ease; }
+
+    @keyframes slideDown {
+      from { opacity: 0; transform: translateY(-8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .preview-panel h3 {
+      font-size: 13px;
+      font-weight: 700;
+      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .preview-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 8px 0;
+      border-bottom: 1px solid var(--card-border);
+      font-size: 13px;
+    }
+    .preview-row:last-child { border-bottom: none; }
+    .preview-row .label { color: var(--text-secondary); }
+    .preview-row .value { font-weight: 600; }
+
+    .preview-total {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 12px;
+      padding-top: 12px;
+      border-top: 2px solid var(--card-border);
+      font-size: 18px;
+      font-weight: 800;
+    }
+    .preview-total .amount {
+      color: var(--accent);
+      font-size: 24px;
+    }
+
+    /* ===== TOTAL DISPLAY ===== */
+    .total-display {
+      text-align: center;
+      margin-bottom: 20px;
+    }
+    .total-display .amount {
+      font-size: 36px;
+      font-weight: 800;
+      background: linear-gradient(135deg, var(--accent), #4ade80);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+    .total-display .label {
+      font-size: 12px;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 1px;
+    }
+
+    /* ===== BUTTONS ===== */
+    .btn-pay {
+      width: 100%;
+      padding: 16px;
+      border: none;
+      border-radius: var(--radius);
+      background: linear-gradient(135deg, var(--accent), var(--accent-hover));
+      color: white;
       font-size: 16px;
       font-weight: 700;
-      cursor: pointer
+      font-family: var(--font-main);
+      cursor: pointer;
+      transition: var(--transition);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      position: relative;
+      overflow: hidden;
+    }
+    .btn-pay::before {
+      content: '';
+      position: absolute;
+      top: 0; left: -100%; right: 100%; bottom: 0;
+      background: linear-gradient(90deg, transparent, rgba(255,255,255,0.2), transparent);
+      transition: 0.5s;
+    }
+    .btn-pay:hover::before { left: 100%; right: -100%; }
+    .btn-pay:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 24px var(--accent-glow);
+    }
+    .btn-pay:active { transform: translateY(0); }
+    .btn-pay:disabled {
+      background: var(--input-bg);
+      color: var(--text-muted);
+      cursor: not-allowed;
+      box-shadow: none;
+      transform: none;
+    }
+    .btn-pay:disabled::before { display: none; }
+
+    .btn-pay .spinner {
+      display: none;
+      width: 20px; height: 20px;
+      border: 3px solid rgba(255,255,255,0.3);
+      border-top-color: white;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+    }
+    .btn-pay.loading .spinner { display: block; }
+    .btn-pay.loading .btn-text { display: none; }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ===== TOAST NOTIFICATIONS ===== */
+    .toast-container {
+      position: fixed;
+      top: 70px;
+      right: 16px;
+      z-index: 9999;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      pointer-events: none;
+    }
+    .toast {
+      padding: 14px 20px;
+      border-radius: var(--radius-sm);
+      font-size: 13px;
+      font-weight: 500;
+      backdrop-filter: blur(12px);
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.2);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 280px;
+      max-width: 380px;
+      pointer-events: auto;
+      animation: toastIn 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+      transition: var(--transition);
+    }
+    .toast.removing {
+      animation: toastOut 0.3s ease forwards;
+    }
+    @keyframes toastIn {
+      from { opacity: 0; transform: translateX(100%) scale(0.9); }
+      to { opacity: 1; transform: translateX(0) scale(1); }
+    }
+    @keyframes toastOut {
+      to { opacity: 0; transform: translateX(100%) scale(0.9); }
+    }
+    .toast-icon { font-size: 18px; flex-shrink: 0; }
+    .toast-msg { flex: 1; }
+    .toast-close {
+      background: none;
+      border: none;
+      color: inherit;
+      font-size: 16px;
+      cursor: pointer;
+      opacity: 0.6;
+      padding: 0 2px;
+      flex-shrink: 0;
+    }
+    .toast-close:hover { opacity: 1; }
+
+    .toast.success {
+      background: rgba(34, 197, 94, 0.15);
+      border: 1px solid rgba(34, 197, 94, 0.3);
+      color: #22c55e;
+    }
+    .toast.error {
+      background: rgba(239, 68, 68, 0.15);
+      border: 1px solid rgba(239, 68, 68, 0.3);
+      color: #ef4444;
+    }
+    .toast.warning {
+      background: rgba(245, 158, 11, 0.15);
+      border: 1px solid rgba(245, 158, 11, 0.3);
+      color: #f59e0b;
+    }
+    .toast.info {
+      background: var(--info-bg);
+      border: 1px solid rgba(99, 102, 241, 0.3);
+      color: #818cf8;
     }
 
-    button:disabled {
-      background: #555
-    }
-
-    .status {
-      margin-top: 12px;
-      padding: 10px;
-      border-radius: 10px;
+    /* ===== IDLE OVERLAY ===== */
+    .idle-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: var(--overlay);
+      backdrop-filter: blur(8px);
+      z-index: 999;
+      justify-content: center;
+      align-items: center;
+      flex-direction: column;
+      gap: 16px;
+      color: white;
       text-align: center;
+    }
+    .idle-overlay.show { display: flex; }
+    .idle-overlay .idle-icon { font-size: 64px; animation: bounce 1s infinite; }
+    .idle-overlay h2 { font-size: 24px; font-weight: 700; }
+    .idle-overlay p { font-size: 14px; opacity: 0.7; max-width: 300px; }
+    .idle-overlay .btn-restart {
+      padding: 12px 32px;
+      border: 2px solid white;
+      border-radius: var(--radius);
+      background: transparent;
+      color: white;
       font-size: 14px;
-      display: none
+      font-weight: 600;
+      cursor: pointer;
+      transition: var(--transition);
+    }
+    .idle-overlay .btn-restart:hover {
+      background: white;
+      color: #1a1a2e;
+    }
+    @keyframes bounce {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-10px); }
     }
 
-    .status.show {
-      display: block
-    }
-
-    .info {
-      background: rgba(255, 255, 255, 0.15)
-    }
-
-    .ok {
-      background: rgba(34, 197, 94, 0.35)
-    }
-
-    .err {
-      background: rgba(239, 68, 68, 0.35)
+    /* ===== RESPONSIVE ===== */
+    @media (max-width: 480px) {
+      body { padding: 12px; }
+      .card { padding: 24px 20px; border-radius: var(--radius); }
+      .header h1 { font-size: 22px; }
+      .total-display .amount { font-size: 30px; }
+      .upload-zone { padding: 24px 16px; }
+      .toast { min-width: 240px; max-width: calc(100vw - 32px); }
     }
   </style>
 </head>
 
 <body>
-  <div class="box">
-    <h2>🖨️ PrintMate Kiosk</h2>
+  <!-- Theme Toggle -->
+  <button class="theme-toggle" id="themeToggle" title="Toggle theme">🌙</button>
 
-    <div class="upload-area" id="dropArea" onclick="document.getElementById('fi').click()">
-      📁 Tap to Upload PDF / Image
-      <input type="file" id="fi" hidden accept=".pdf,.jpg,.jpeg,.png">
-      <div class="fname" id="fname"></div>
+  <!-- Session Progress Bar -->
+  <div class="session-bar"><div class="session-bar-fill" id="sessionBar" style="width: 100%"></div></div>
+
+  <!-- Toast Container -->
+  <div class="toast-container" id="toastContainer"></div>
+
+  <!-- Idle Overlay -->
+  <div class="idle-overlay" id="idleOverlay">
+    <div class="idle-icon">🖨️</div>
+    <h2>Session Expired</h2>
+    <p>You've been inactive for too long. Your uploaded files have been cleared for privacy.</p>
+    <button class="btn-restart" onclick="resetSession()">Start Over</button>
+  </div>
+
+  <!-- Main Card -->
+  <div class="card">
+    <div class="header">
+      <h1>🖨️ PrintMate</h1>
+      <p>Upload, preview, and print in seconds</p>
+      <div class="printer-badge offline" id="printerBadge">
+        <span class="dot"></span>
+        <span id="printerText">Checking printer...</span>
+      </div>
     </div>
 
-    <label>Print Type</label>
-    <select id="mode">
-      <option value="2">⚫ B/W — ₹2/page</option>
-      <option value="10">🎨 Color — ₹10/page</option>
-    </select>
+    <!-- Upload Zone (Click + Drag & Drop) -->
+    <div class="upload-zone" id="dropZone" onclick="document.getElementById('fileInput').click()">
+      <input type="file" id="fileInput" accept=".pdf,.jpg,.jpeg,.png">
+      <div id="uploadEmpty">
+        <span class="upload-icon">📁</span>
+        <div class="upload-text">Tap or drag a file here</div>
+        <div class="upload-hint">PDF, JPG, PNG • Max 25MB</div>
+      </div>
+      <div class="file-preview" id="filePreview">
+        <div class="preview-thumb" id="previewThumb"></div>
+        <div class="preview-info">
+          <div class="preview-name" id="previewName"></div>
+          <div class="preview-meta" id="previewMeta"></div>
+        </div>
+        <button class="preview-remove" onclick="event.stopPropagation(); removeFile()" title="Remove file">✕</button>
+      </div>
+    </div>
 
-    <label>Copies</label>
-    <input type="number" id="copies" value="1" min="1" max="20">
+    <!-- PDF Page Thumbnails Strip -->
+    <div class="pdf-preview-strip" id="pdfStrip"></div>
 
-    <div class="total">Total: ₹<span id="total">0</span></div>
+    <!-- Print Settings -->
+    <div class="field">
+      <label>Print Type</label>
+      <select id="printMode">
+        <option value="2">⚫ Black & White — ₹2/page</option>
+        <option value="10">🎨 Color — ₹10/page</option>
+      </select>
+    </div>
 
-    <button id="btn" onclick="pay()" disabled>💳 Pay & Print</button>
+    <div class="field">
+      <label>Copies</label>
+      <input type="number" id="copies" value="1" min="1" max="20" placeholder="1–20">
+    </div>
 
-    <div class="status info" id="status"></div>
+    <!-- Print Preview Panel -->
+    <div class="preview-panel" id="previewPanel">
+      <h3>📋 Order Summary</h3>
+      <div class="preview-row">
+        <span class="label">File</span>
+        <span class="value" id="summaryFile">—</span>
+      </div>
+      <div class="preview-row">
+        <span class="label">Pages</span>
+        <span class="value" id="summaryPages">—</span>
+      </div>
+      <div class="preview-row">
+        <span class="label">Type</span>
+        <span class="value" id="summaryType">—</span>
+      </div>
+      <div class="preview-row">
+        <span class="label">Copies</span>
+        <span class="value" id="summaryCopies">—</span>
+      </div>
+      <div class="preview-row">
+        <span class="label">Price/page</span>
+        <span class="value" id="summaryPrice">—</span>
+      </div>
+      <div class="preview-total">
+        <span>Total</span>
+        <span class="amount">₹<span id="summaryTotal">0</span></span>
+      </div>
+    </div>
+
+    <!-- Total -->
+    <div class="total-display">
+      <div class="label">Total Amount</div>
+      <div class="amount">₹<span id="totalAmount">0</span></div>
+    </div>
+
+    <!-- Pay Button -->
+    <button class="btn-pay" id="payBtn" disabled onclick="pay()">
+      <span class="btn-text">💳 Pay & Print</span>
+      <span class="spinner"></span>
+    </button>
   </div>
 
   <script>
+    // ===== CONFIG =====
     pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.worker.min.js';
 
-    let KEY_ID = "";
+    let KEY_ID = '';
+    let pages = 0;
+    let file = null;
+    let pdfDoc = null;
 
-    // Fetch config from server
+    // ===== IDLE / SESSION MANAGEMENT =====
+    const IDLE_TIMEOUT = 60; // seconds
+    let idleTimer = null;
+    let sessionCountdown = IDLE_TIMEOUT;
+    let sessionInterval = null;
+
+    function resetIdleTimer() {
+      clearTimeout(idleTimer);
+      sessionCountdown = IDLE_TIMEOUT;
+      updateSessionBar();
+      idleTimer = setTimeout(onIdleTimeout, IDLE_TIMEOUT * 1000);
+    }
+
+    function updateSessionBar() {
+      const pct = (sessionCountdown / IDLE_TIMEOUT) * 100;
+      document.getElementById('sessionBar').style.width = pct + '%';
+      if (pct < 30) {
+        document.getElementById('sessionBar').style.background = 'linear-gradient(90deg, #ef4444, #f59e0b)';
+      } else {
+        document.getElementById('sessionBar').style.background = 'linear-gradient(90deg, var(--accent), #4ade80)';
+      }
+    }
+
+    function onIdleTimeout() {
+      document.getElementById('idleOverlay').classList.add('show');
+      resetSession();
+    }
+
+    // Countdown bar
+    sessionInterval = setInterval(() => {
+      if (sessionCountdown > 0 && !document.getElementById('idleOverlay').classList.contains('show')) {
+        sessionCountdown--;
+        updateSessionBar();
+      }
+    }, 1000);
+
+    // Track user activity
+    ['mousemove', 'mousedown', 'keypress', 'touchstart', 'scroll'].forEach(evt => {
+      document.addEventListener(evt, resetIdleTimer, { passive: true });
+    });
+    resetIdleTimer();
+
+    // Cleanup on tab close
+    window.addEventListener('beforeunload', () => {
+      navigator.sendBeacon('/reset');
+    });
+
+    function resetSession() {
+      clearTimeout(idleTimer);
+      clearInterval(sessionInterval);
+      document.getElementById('idleOverlay').classList.remove('show');
+      fetch('/reset', { method: 'POST' }).catch(() => {});
+      removeFile();
+      sessionCountdown = IDLE_TIMEOUT;
+      updateSessionBar();
+      sessionInterval = setInterval(() => {
+        if (sessionCountdown > 0) {
+          sessionCountdown--;
+          updateSessionBar();
+        }
+      }, 1000);
+      resetIdleTimer();
+      showToast('🔄 Session reset', 'info');
+    }
+
+    // ===== THEME TOGGLE =====
+    const themeToggle = document.getElementById('themeToggle');
+    const savedTheme = localStorage.getItem('printmate-theme') || 'dark';
+    document.documentElement.setAttribute('data-theme', savedTheme);
+    themeToggle.textContent = savedTheme === 'dark' ? '☀️' : '🌙';
+
+    themeToggle.addEventListener('click', () => {
+      const current = document.documentElement.getAttribute('data-theme');
+      const next = current === 'dark' ? 'light' : 'dark';
+      document.documentElement.setAttribute('data-theme', next);
+      localStorage.setItem('printmate-theme', next);
+      themeToggle.textContent = next === 'dark' ? '☀️' : '🌙';
+      showToast(next === 'dark' ? '🌙 Dark mode' : '☀️ Light mode', 'info');
+    });
+
+    // ===== TOAST SYSTEM =====
+    function showToast(message, type = 'info', duration = 4000) {
+      const container = document.getElementById('toastContainer');
+      const toast = document.createElement('div');
+      toast.className = `toast ${type}`;
+
+      const icons = { success: '✅', error: '❌', warning: '⚠️', info: 'ℹ️' };
+      toast.innerHTML = `
+        <span class="toast-icon">${icons[type] || 'ℹ️'}</span>
+        <span class="toast-msg">${message}</span>
+        <button class="toast-close" onclick="removeToast(this.parentElement)">✕</button>
+      `;
+
+      container.appendChild(toast);
+
+      // Auto-remove
+      const timer = setTimeout(() => removeToast(toast), duration);
+      toast.dataset.timer = timer;
+    }
+
+    function removeToast(toast) {
+      if (!toast || toast.classList.contains('removing')) return;
+      clearTimeout(toast.dataset.timer);
+      toast.classList.add('removing');
+      setTimeout(() => toast.remove(), 300);
+    }
+
+    // ===== PRINTER STATUS =====
+    async function checkPrinter() {
+      try {
+        const res = await fetch('/printer-status');
+        const data = await res.json();
+        const badge = document.getElementById('printerBadge');
+        const text = document.getElementById('printerText');
+        badge.className = 'printer-badge ' + (data.status === 'ready' ? 'ready' : 'offline');
+        text.textContent = data.status === 'ready' ? 'Printer Ready' : data.status === 'busy' ? 'Printer Busy' : 'Printer Offline';
+      } catch {
+        document.getElementById('printerBadge').className = 'printer-badge offline';
+        document.getElementById('printerText').textContent = 'Printer Offline';
+      }
+    }
+    checkPrinter();
+    setInterval(checkPrinter, 30000);
+
+    // ===== CONFIG =====
     fetch('/config')
       .then(res => res.json())
       .then(data => { KEY_ID = data.razorpayKeyId; })
-      .catch(err => console.error('Failed to load config:', err));
+      .catch(err => showToast('Failed to load config', 'error'));
 
-    let pages = 0, file = null;
+    // ===== DRAG & DROP =====
+    const dropZone = document.getElementById('dropZone');
 
-    function setStatus(msg, type = 'info') {
-      const s = document.getElementById('status');
-      s.innerHTML = msg;
-      s.className = 'status show ' + type;
-    }
-
-    function calc() {
-      const r = parseInt(document.getElementById('mode').value);
-      const c = parseInt(document.getElementById('copies').value) || 1;
-      document.getElementById('total').innerText = pages * c * r;
-    }
-
-    document.getElementById('fi').addEventListener('change', async e => {
-      file = e.target.files[0];
-      if (!file) return;
-
-      document.getElementById('fname').innerText = file.name;
-      document.getElementById('dropArea').classList.add('done');
-
-      if (file.type === 'application/pdf') {
-        const buf = await file.arrayBuffer();
-        const pdf = await pdfjsLib.getDocument({ data: buf }).promise;
-        pages = pdf.numPages;
-      } else {
-        pages = 1;
-      }
-
-      calc();
-      document.getElementById('btn').disabled = false;
-      setStatus(`📄 ${pages} page(s) detected`, 'info');
+    ['dragenter', 'dragover'].forEach(evt => {
+      dropZone.addEventListener(evt, e => {
+        e.preventDefault();
+        e.stopPropagation();
+        dropZone.classList.add('drag-over');
+      });
     });
 
-    document.getElementById('mode').addEventListener('change', calc);
-    document.getElementById('copies').addEventListener('input', calc);
+    ['dragleave', 'drop'].forEach(evt => {
+      dropZone.addEventListener(evt, e => {
+        e.preventDefault();
+        e.stopPropagation();
+        dropZone.classList.remove('drag-over');
+      });
+    });
 
+    dropZone.addEventListener('drop', e => {
+      const dt = e.dataTransfer;
+      if (dt.files.length > 0) {
+        handleFile(dt.files[0]);
+      }
+    });
+
+    // ===== FILE INPUT =====
+    document.getElementById('fileInput').addEventListener('change', e => {
+      if (e.target.files[0]) handleFile(e.target.files[0]);
+    });
+
+    // ===== HANDLE FILE =====
+    const MAX_SIZE = 25 * 1024 * 1024; // 25MB
+
+    async function handleFile(f) {
+      // Validate size
+      if (f.size > MAX_SIZE) {
+        showToast(`File too large (${formatSize(f.size)}). Max 25MB.`, 'error');
+        return;
+      }
+
+      // Validate type
+      const allowed = ['application/pdf', 'image/jpeg', 'image/png'];
+      if (!allowed.includes(f.type)) {
+        showToast('Unsupported file type. Use PDF, JPG, or PNG.', 'error');
+        return;
+      }
+
+      file = f;
+      pages = 0;
+      pdfDoc = null;
+
+      // Show file preview
+      document.getElementById('uploadEmpty').style.display = 'none';
+      const fp = document.getElementById('filePreview');
+      fp.classList.add('show');
+      document.getElementById('previewName').textContent = f.name;
+
+      // Build meta
+      let meta = `<span>${formatSize(f.size)}</span>`;
+      document.getElementById('previewMeta').innerHTML = meta;
+
+      // Generate thumbnail
+      const thumb = document.getElementById('previewThumb');
+      if (f.type === 'application/pdf') {
+        thumb.innerHTML = '<span class="pdf-thumb">📄</span>';
+        await loadPDFPreview(f);
+      } else {
+        const url = URL.createObjectURL(f);
+        objectUrl = url;
+        thumb.innerHTML = `<img src="${url}" alt="Preview">`;
+        pages = 1;
+        showToast(`📄 1 page detected`, 'info');
+      }
+
+      dropZone.classList.add('has-file');
+      updateCalculation();
+      showToast(`📁 "${f.name}" loaded`, 'success');
+    }
+
+    // ===== PDF PREVIEW =====
+    async function loadPDFPreview(f) {
+      const buf = await f.arrayBuffer();
+      pdfDoc = await pdfjsLib.getDocument({ data: buf }).promise;
+      pages = pdfDoc.numPages;
+
+      const strip = document.getElementById('pdfStrip');
+      strip.innerHTML = '';
+      strip.classList.add('show');
+
+      const maxThumbs = Math.min(pages, 12);
+      for (let i = 1; i <= maxThumbs; i++) {
+        const page = await pdfDoc.getPage(i);
+        const viewport = page.getViewport({ scale: 0.3 });
+        const canvas = document.createElement('canvas');
+        canvas.width = viewport.width;
+        canvas.height = viewport.height;
+        const ctx = canvas.getContext('2d');
+        await page.render({ canvasContext: ctx, viewport }).promise;
+
+        const div = document.createElement('div');
+        div.className = 'pdf-page-thumb';
+        div.appendChild(canvas);
+        const num = document.createElement('span');
+        num.className = 'page-num';
+        num.textContent = i;
+        div.appendChild(num);
+        strip.appendChild(div);
+      }
+
+      if (pages > 12) {
+        const more = document.createElement('div');
+        more.style.cssText = 'display:flex;align-items:center;font-size:12px;color:var(--text-muted);min-width:60px;';
+        more.textContent = `+${pages - 12} more`;
+        strip.appendChild(more);
+      }
+
+      showToast(`📄 ${pages} page(s) detected`, 'info');
+    }
+
+    // ===== REMOVE FILE =====
+    let objectUrl = null;
+
+    function removeFile() {
+      if (objectUrl) { URL.revokeObjectURL(objectUrl); objectUrl = null; }
+      file = null;
+      pages = 0;
+      pdfDoc = null;
+
+      document.getElementById('fileInput').value = '';
+      document.getElementById('uploadEmpty').style.display = '';
+      document.getElementById('filePreview').classList.remove('show');
+      document.getElementById('previewThumb').innerHTML = '';
+      document.getElementById('previewName').textContent = '';
+      document.getElementById('previewMeta').innerHTML = '';
+      document.getElementById('pdfStrip').innerHTML = '';
+      document.getElementById('pdfStrip').classList.remove('show');
+      dropZone.classList.remove('has-file');
+      document.getElementById('previewPanel').classList.remove('show');
+
+      updateCalculation();
+    }
+
+    // ===== CALCULATION =====
+    function updateCalculation() {
+      const rate = parseInt(document.getElementById('printMode').value) || 2;
+      const copies = parseInt(document.getElementById('copies').value) || 1;
+      const total = pages * copies * rate;
+      document.getElementById('totalAmount').textContent = total;
+
+      // Update preview panel
+      if (file && pages > 0) {
+        const panel = document.getElementById('previewPanel');
+        panel.classList.add('show');
+        document.getElementById('summaryFile').textContent = file.name.length > 20 ? file.name.slice(0, 20) + '…' : file.name;
+        document.getElementById('summaryPages').textContent = pages;
+        document.getElementById('summaryType').textContent = rate === 2 ? 'B/W' : 'Color';
+        document.getElementById('summaryCopies').textContent = copies;
+        document.getElementById('summaryPrice').textContent = '₹' + rate;
+        document.getElementById('summaryTotal').textContent = total;
+      }
+
+      document.getElementById('payBtn').disabled = !(file && pages > 0);
+    }
+
+    document.getElementById('printMode').addEventListener('change', updateCalculation);
+    document.getElementById('copies').addEventListener('input', updateCalculation);
+
+    // ===== PAYMENT =====
     async function pay() {
-      const total = parseInt(document.getElementById('total').innerText);
+      const total = parseInt(document.getElementById('totalAmount').textContent);
       const copies = document.getElementById('copies').value;
 
-      if (!file) { setStatus('Upload file first', 'err'); return; }
+      if (!file) { showToast('Upload a file first', 'warning'); return; }
 
-      document.getElementById('btn').disabled = true;
+      const btn = document.getElementById('payBtn');
+      btn.disabled = true;
+      btn.classList.add('loading');
 
       try {
-        setStatus('Uploading...');
+        showToast('Uploading file...', 'info', 3000);
 
         const fd = new FormData();
         fd.append('file', file);
         fd.append('copies', copies);
 
-        await fetch('/upload', { method: 'POST', body: fd });
+        const uploadRes = await fetch('/upload', { method: 'POST', body: fd });
+        if (!uploadRes.ok) {
+          const errData = await uploadRes.json();
+          showToast(errData.message || 'Upload failed', 'error');
+          btn.classList.remove('loading');
+          btn.disabled = false;
+          return;
+        }
 
-        setStatus('Opening payment...');
+        showToast('Opening payment gateway...', 'info', 3000);
 
         const rzp = new Razorpay({
           key: KEY_ID,
           amount: total * 100,
           currency: 'INR',
           name: 'PrintMate',
-          description: 'Demo Payment',
+          description: `Print — ${pages} page(s), ${copies} copy(ies)`,
+          theme: { color: '#22c55e' },
 
           handler: async function () {
-            setStatus('Processing...');
-            const res = await fetch('/demo-print', { method: 'POST' });
-            const data = await res.json();
+            showToast('Payment successful! Printing...', 'success');
+            btn.classList.remove('loading');
 
-            if (data.success) {
-              setStatus('✅ Demo Success! Printing...', 'ok');
-              resetUI();
-            } else {
-              setStatus('❌ Print failed', 'err');
+            try {
+              const printRes = await fetch('/demo-print', { method: 'POST' });
+              const data = await printRes.json();
+
+              if (data.success) {
+                showToast('✅ Document sent to printer!', 'success', 6000);
+                removeFile();
+                resetIdleTimer();
+              } else {
+                showToast('❌ Print failed: ' + (data.message || 'Unknown error'), 'error');
+              }
+            } catch {
+              showToast('❌ Print request failed', 'error');
+            }
+            btn.disabled = false;
+          },
+
+          modal: {
+            ondismiss: function () {
+              showToast('Payment cancelled', 'warning');
+              btn.classList.remove('loading');
+              btn.disabled = false;
             }
           }
         });
@@ -250,19 +1141,17 @@
         rzp.open();
 
       } catch (e) {
-        setStatus(e.message, 'err');
+        showToast(e.message || 'Something went wrong', 'error');
+        btn.classList.remove('loading');
+        btn.disabled = false;
       }
-
-      document.getElementById('btn').disabled = false;
     }
 
-    function resetUI() {
-      file = null;
-      pages = 0;
-      document.getElementById('fi').value = '';
-      document.getElementById('fname').innerText = '';
-      document.getElementById('total').innerText = '0';
-      document.getElementById('dropArea').classList.remove('done');
+    // ===== HELPERS =====
+    function formatSize(bytes) {
+      if (bytes < 1024) return bytes + ' B';
+      if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+      return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
     }
   </script>
 </body>
